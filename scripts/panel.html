@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cazaclientes · Control del sistema</title>
+<style>
+  :root { --bg:#070b14; --card:#0d1424; --borde:#1a2440; --txt:#e6ecff; --gris:#7d89a8;
+          --azul:#4aa8ff; --verde:#2ee6a0; --rojo:#ff5d73; --oro:#ffc861; --lila:#a78bfa; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--txt); font:13px/1.4 Inter,-apple-system,system-ui,sans-serif;
+         padding:14px; height:100vh; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  h1 { font-size:15px; font-weight:600; display:flex; align-items:center; gap:8px; margin-right:auto; }
+  .punto { width:9px; height:9px; border-radius:50%; background:var(--gris); }
+  .vivo .punto { background:var(--verde); box-shadow:0 0 10px var(--verde); animation:lat 1.2s infinite; }
+  @keyframes lat { 50% { opacity:.35; } }
+  button { border:0; border-radius:999px; padding:7px 14px; font:600 12px Inter,system-ui; cursor:pointer; color:#fff; }
+  #iniciar { background:linear-gradient(180deg,#5cb6ff,#2f86e6); box-shadow:0 0 14px #2f86e680; }
+  #parar { background:linear-gradient(180deg,#ff6f83,#d93a52); box-shadow:0 0 14px #d93a5280; }
+  button:disabled { opacity:.35; box-shadow:none; cursor:default; }
+  .chip { background:var(--card); border:1px solid var(--borde); border-radius:8px; padding:5px 10px; color:var(--gris); }
+  .chip b { color:var(--txt); }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .kpi { background:var(--card); border:1px solid var(--borde); border-radius:12px; padding:10px 12px; }
+  .kpi span { color:var(--gris); font-size:11px; }
+  .kpi b { display:block; font-size:24px; font-weight:700; letter-spacing:-.02em; }
+  .cuerpo { flex:1; display:grid; grid-template-columns:minmax(150px,32%) 1fr; gap:8px; min-height:0; }
+  .caja { background:var(--card); border:1px solid var(--borde); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  .caja h2 { font-size:11px; color:var(--gris); text-transform:uppercase; letter-spacing:.08em; padding:9px 12px; border-bottom:1px solid var(--borde); }
+  ul { list-style:none; padding:6px; overflow:auto; }
+  li { display:flex; align-items:center; gap:7px; padding:5px 6px; border-radius:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  li .c { width:13px; height:13px; border-radius:3px; border:1px solid var(--gris); flex:none; }
+  li.revisando { background:#4aa8ff14; } li.revisando .c { border-color:var(--azul); background:var(--azul); animation:lat 1s infinite; }
+  li.hecho .c { border-color:var(--verde); background:var(--verde); }
+  li.error { color:var(--rojo); } li.error .c { border-color:var(--rojo); }
+  li small { margin-left:auto; color:var(--gris); }
+  #log { font:12px/1.65 ui-monospace,Menlo,monospace; padding:8px 12px; overflow:auto; flex:1; }
+  #log div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; animation:entra .25s ease-out; }
+  @keyframes entra { from { opacity:0; transform:translateY(4px); } }
+  /* en una celda pequeña de la cuadrícula: compacto, y el registro ocupa el sitio */
+  @media (max-width:700px), (max-height:480px) {
+    body { padding:8px; gap:6px; font-size:11px; }
+    h1 { font-size:13px; } .chip { display:none; }
+    button { padding:5px 10px; font-size:11px; }
+    .kpi { padding:5px 8px; border-radius:8px; } .kpi span { font-size:9px; } .kpi b { font-size:17px; }
+    .cuerpo { grid-template-columns:1fr; } .cuerpo .caja:first-child { display:none; }
+    .caja h2 { padding:5px 8px; font-size:9px; } #log { font-size:10px; padding:5px 8px; line-height:1.55; }
+  }
+  .t { color:#4c5878; } .v { color:var(--lila); }
+  .ok { color:var(--verde); } .mal { color:var(--rojo); } .info { color:var(--azul); } .oro { color:var(--oro); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo"><span class="punto"></span>Control del sistema</h1>
+  <span class="chip">Ventanas <b id="nv">–</b></span>
+  <span class="chip">Modelo <b id="modelo">–</b></span>
+  <button id="iniciar">▶ Iniciar sistema</button>
+  <button id="parar">■ Finalizar procesos</button>
+</header>
+<div class="kpis">
+  <div class="kpi"><span>Negocios revisados</span><b id="k1" class="info">0</b></div>
+  <div class="kpi"><span>Quejas encontradas</span><b id="k2" class="mal">0</b></div>
+  <div class="kpi"><span>Sin reserva online</span><b id="k3" class="oro">0</b></div>
+  <div class="kpi"><span>Coste</span><b id="k4" class="ok">0,00 $</b></div>
+</div>
+<div class="cuerpo">
+  <div class="caja"><h2 id="tlista">Negocios</h2><ul id="lista"></ul></div>
+  <div class="caja"><h2>Registro en directo</h2><div id="log"></div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let vistos = 0;
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function orden(que) { try { await fetch('/' + que, {method:'POST'}); } catch (e) {} }
+$('iniciar').onclick = () => orden('iniciar');
+$('parar').onclick = () => orden('parar');
+async function tick() {
+  let e;
+  try { e = await (await fetch('estado.json?' + Date.now())).json(); } catch (_) { return; }
+  document.body.classList.toggle('vivo', e.fase === 'trabajando');
+  $('nv').textContent = e.ventanas; $('modelo').textContent = e.modelo;
+  $('iniciar').disabled = e.fase !== 'esperando';
+  $('parar').disabled = e.fase === 'terminado' || e.fase === 'parando';
+  $('k1').textContent = `${e.kpi.revisados}/${e.negocios.length}`;
+  $('k2').textContent = e.kpi.quejas; $('k3').textContent = e.kpi.sin_reserva;
+  $('k4').textContent = e.kpi.coste.toFixed(2).replace('.', ',') + ' $';
+  $('tlista').textContent = `Negocios · ${e.ficha}`;
+  $('lista').innerHTML = e.negocios.map(n =>
+    `<li class="${n.estado}"><span class="c"></span>${esc(n.nombre)}${n.ventana ? `<small>V${n.ventana}</small>` : ''}</li>`).join('');
+  const log = $('log');
+  for (const l of e.log.slice(vistos)) {
+    const d = document.createElement('div');
+    d.innerHTML = `<span class="t">[${l.h}]</span> ${l.v ? `<span class="v">V${l.v}</span> ` : ''}<span class="${l.tipo}">${esc(l.texto)}</span>`;
+    log.appendChild(d);
+  }
+  if (e.log.length > vistos) { vistos = e.log.length; log.scrollTop = log.scrollHeight; }
+}
+setInterval(tick, 700); tick();
+</script>
+</body>
+</html>
