@@ -19,6 +19,11 @@ def clave(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
+def slug(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s)).strip("-")
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -43,6 +48,10 @@ def main():
             "servicio": a.get("servicio", "[revisar]"),
             "mensaje": a.get("mensaje", "[revisar]"),
             "maps": m.get("url_maps", ""),
+            "decisor": " · ".join(x for x in [a.get("decisor", ""), a.get("cargo", "")] if x),
+            "email_decisor": a.get("email_decisor", ""),
+            "movil_decisor": a.get("movil_decisor", ""),
+            "propuesta": next((str(q.relative_to(d)) for q in [d / "propuestas" / slug(m["nombre"]) / "propuesta.html"] if q.exists()), ""),
         })
     filas.sort(key=lambda f: ORDEN.get(f["prioridad"], 3))
 
@@ -55,6 +64,18 @@ def main():
     ficha = neg.get("ficha", {})
     altas = sum(1 for f in filas if f["prioridad"] == "alta")
     tarjetas = []
+
+    def dueno(f):
+        if not (f["decisor"] or f["email_decisor"] or f["movil_decisor"] or f["propuesta"]):
+            return ""
+        partes = [e(f["decisor"])] if f["decisor"] else []
+        if f["email_decisor"]:
+            partes.append(f'<a href="mailto:{e(f["email_decisor"])}">{e(f["email_decisor"])}</a>')
+        if f["movil_decisor"]:
+            partes.append(f'<a href="tel:{e(re.sub(r"[^0-9+]", "", f["movil_decisor"]))}">{e(f["movil_decisor"])}</a>')
+        if f["propuesta"]:
+            partes.append(f'<a href="{e(f["propuesta"])}" target="_blank"><b>Ver la propuesta</b></a>')
+        return f'<h3>El dueño</h3><p>{" · ".join(partes)}</p>'
     for i, f in enumerate(filas, 1):
         tel = re.sub(r"[^0-9+]", "", f["telefono"])
         enlaces = []
@@ -69,6 +90,7 @@ def main():
   <div class="meta">⭐ {' · '.join([e(f['valoracion'])] + enlaces)}</div>
   <div class="g"><div><h3>Qué le falla</h3><p>{e(f['fallo'])}</p><p class="pb">{e(f['prueba'])}</p></div>
   <div><h3>Qué venderle</h3><p class="sv">{e(f['servicio'])}</p></div></div>
+  {dueno(f)}
   <h3>Primer mensaje</h3><div class="msg" id="m{i}">{e(f['mensaje'])}</div>
   <button onclick="navigator.clipboard.writeText(document.getElementById('m{i}').innerText);this.textContent='Copiado ✓'">Copiar mensaje</button>
 </article>""")

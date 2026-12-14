@@ -1,12 +1,13 @@
 ---
 name: cazaclientes
-description: Busca negocios que necesitan los servicios de tu agencia, entra en su web y sus reseñas con un navegador que se maneja solo, detecta qué les falla y te deja una hoja con el fallo, el servicio que venderle y el primer mensaje escrito. También espía a las agencias de tu ciudad para encontrar el nicho que nadie trabaja. Úsala cuando pida «caza clientes», «búscame negocios para mi agencia», «encuentra clientes en [ciudad]», «espía a mi competencia», o mencione el Cazaclientes.
+description: Busca negocios que necesitan los servicios de tu agencia, entra en su web y sus reseñas con un navegador que se maneja solo, detecta qué les falla y te deja una hoja con el fallo, el servicio que venderle y el primer mensaje escrito. Después te explica cómo sacar el correo y el móvil del dueño con Apollo o MasLeads y prepara la propuesta de cada negocio, lista para que la apruebes y la mandes. También espía a las agencias de tu ciudad para encontrar el nicho que nadie trabaja. Úsala cuando pida «caza clientes», «búscame negocios para mi agencia», «encuentra clientes en [ciudad]», «espía a mi competencia», «prepara las propuestas», «saca el teléfono del dueño», o mencione el Cazaclientes.
 ---
 
 # El Cazaclientes
 
 Un navegador que trabaja solo: busca negocios en Google Maps, entra en la web y en las reseñas de cada uno, y te
-devuelve una hoja con lo que les falla, qué servicio venderles y el primer mensaje para escribirles.
+devuelve una hoja con lo que les falla, qué servicio venderles y el primer mensaje para escribirles. Luego te ayuda a
+llegar al dueño (Apollo o MasLeads) y te deja la propuesta de cada negocio lista para mandar.
 
 Funciona en **Claude Code** (necesita abrir un navegador en el ordenador). Se apoya en **browser-use**, un proyecto
 de código abierto con licencia MIT (github.com/browser-use/browser-use).
@@ -16,7 +17,8 @@ de código abierto con licencia MIT (github.com/browser-use/browser-use).
   dato, la celda dice «[revisar]». Nunca inventes cifras, nombres ni citas.
 - **Tandas pequeñas:** de 10 a 30 negocios por tanda. Para la primera prueba, 10.
 - **Solo Google Maps y webs públicas.** Nunca LinkedIn ni sitios con inicio de sesión.
-- **No se envía nada.** La skill prepara los mensajes; los manda la persona, después de leerlos.
+- **No se envía nada.** La skill prepara mensajes y propuestas; la persona los aprueba y los manda ella.
+- **Ni promesas ni porcentajes de éxito.** Nada de «funciona el 90 % de las veces» ni resultados garantizados.
 - **El navegador se ve siempre** (para que se vea lo que hace). Avisa de que no toque el ratón dentro de esa ventana.
 
 ## Paso 0 · Preparar (solo la primera vez)
@@ -34,10 +36,13 @@ Si el mensaje no la trae completa, pregunta solo lo que falte (de una vez, no en
 2. **A quién** (tipo de negocio) y **dónde** (ciudad o barrio).
 3. **Señales** de que te necesitan (qué tiene que pasarle a un negocio para que te compre).
 4. **Cuántos** (10-30). Por defecto, 10.
+5. Para las propuestas (opcional, se puede pedir luego): **nombre de la agencia y de quien firma, precios** (o rango)
+   y **garantía** si la tiene, y enlace de calendario.
 Si no sabe qué señales poner o duda del nicho, usa `references/nichos.md` (10 nichos con sus señales ya escritas).
 Guarda la ficha en `cazador/<nicho>-<fecha>/ficha.json` dentro de la carpeta actual con este formato:
 ```json
-{"vendo": "...", "negocio": "clínicas dentales", "zona": "Madrid", "senales": ["...", "..."], "cuantos": 10}
+{"vendo": "...", "negocio": "clínicas dentales", "zona": "Madrid", "senales": ["...", "..."], "cuantos": 10,
+ "agencia": {"nombre": "...", "persona": "...", "contacto": "..."}, "precios": "...", "garantia": "...", "calendario": "..."}
 ```
 
 ## Paso 2 · Encargo 1: cazar
@@ -74,6 +79,20 @@ Si un negocio no muestra ninguna señal, prioridad «baja» y dilo: también es 
 Crea `hoja.csv` (para Google Sheets o Excel) y `hoja.html` (la versión visual). Abre `hoja.html` con `open`.
 Termina con un resumen corto: cuántos negocios, cuántos de prioridad alta, los 3 mejores y por qué, y lo que ha
 costado la tanda.
+
+## Paso 5 · Llegar al dueño (Apollo o MasLeads)
+El teléfono de Maps es el del negocio. Para el correo y el móvil **del dueño o del gerente**, sigue
+`references/decisor.md`: escribe `decisores-buscar.csv` con los de prioridad alta y media, explícale a la persona los
+pasos de Apollo (gratis para probar) o de MasLeads (España, móviles en el plan Premium) con lo que cuesta cada dato, y
+cuando deje `decisores.csv` en la carpeta, crúzalo con `analisis.json` (decisor, cargo, email_decisor, movil_decisor,
+fuente). Vuelve a generar la hoja. Si no quiere pagar ninguna, se sigue con el teléfono del negocio pidiendo por el dueño.
+
+## Paso 6 · La propuesta de cada negocio
+Sigue `references/propuesta.md` (misma lógica que la skill /propuesta, pero previa a la llamada): para cada negocio de
+prioridad alta, `propuestas/<negocio>/propuesta.json` con lo visto, el coste estimado con `references/fugas.md`, la
+solución y tres opciones con sus precios; genera la página con `scripts/propuesta/propuesta.py` y escribe `envio.md`
+(correo al decisor, WhatsApp y guion de 30 segundos). Vuelve a generar la hoja: cada tarjeta enlaza su propuesta.
+Enséñaselas una a una: **la persona las aprueba y las manda ella.**
 
 ## Encargo 2 · Espiar a la competencia (opcional, el más útil para elegir nicho)
 Cuando pida espiar a la competencia, o no sepa qué nicho atacar:
